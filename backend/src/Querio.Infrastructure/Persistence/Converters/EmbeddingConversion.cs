@@ -32,7 +32,7 @@ internal static class EmbeddingConversion
             value => value == null ? 0 : value.Aggregate(0, HashCode.Combine),
             value => value == null ? null : value.ToArray());
 
-    private static HalfVector? ToStored(float[]? embedding)
+    public static HalfVector? ToStored(float[]? embedding)
     {
         if (embedding is null)
         {

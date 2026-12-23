@@ -22,6 +22,19 @@ public sealed class RateLimitingOptions
     /// daily allowance. Twenty a minute is generous for a person and a wall for a script.
     /// </summary>
     public RateLimitWindow DocumentUpload { get; set; } = new() { PermitLimit = 20, WindowSeconds = 60 };
+
+    /// <summary>
+    /// Nobody reads ten answers a minute. The daily limit belongs to the organization; this one
+    /// stops a single person spending it in a loop.
+    /// </summary>
+    public RateLimitWindow Question { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
+
+    /// <summary>
+    /// The public demo has no account to partition on, only an address. Behind a proxy that can
+    /// mean one shared window for everyone, which is acceptable for a demo and stated here so it
+    /// is not a surprise.
+    /// </summary>
+    public RateLimitWindow DemoQuestion { get; set; } = new() { PermitLimit = 6, WindowSeconds = 60 };
 }
 
 public sealed class RateLimitWindow

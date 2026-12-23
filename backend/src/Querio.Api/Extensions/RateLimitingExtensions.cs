@@ -31,6 +31,12 @@ internal static class RateLimitingExtensions
             options.AddPolicy(RateLimitPolicies.DocumentUpload, httpContext =>
                 PartitionByCaller(httpContext, limits.DocumentUpload));
 
+            options.AddPolicy(RateLimitPolicies.Question, httpContext =>
+                PartitionByCaller(httpContext, limits.Question));
+
+            options.AddPolicy(RateLimitPolicies.DemoQuestion, httpContext =>
+                PartitionByCaller(httpContext, limits.DemoQuestion));
+
             options.OnRejected = WriteRejectionAsync;
         });
 

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 using Pgvector;
 using Querio.Infrastructure.Persistence;
 
@@ -170,6 +171,12 @@ namespace Querio.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("page_number");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_vector")
+                        .HasComputedColumnSql("setweight(to_tsvector('english'::regconfig, coalesce(breadcrumb, '')), 'A') || setweight(to_tsvector('english'::regconfig, text), 'B')", true);
+
                     b.Property<int>("StartOffset")
                         .HasColumnType("integer")
                         .HasColumnName("start_offset");
@@ -191,13 +198,10 @@ namespace Querio.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_document_chunks");
 
-                    b.HasIndex("Embedding")
-                        .HasDatabaseName("ix_document_chunks_embedding")
-                        .HasAnnotation("Npgsql:StorageParameter:ef_construction", 64)
-                        .HasAnnotation("Npgsql:StorageParameter:m", 16);
+                    b.HasIndex("SearchVector")
+                        .HasDatabaseName("ix_document_chunks_search_vector");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Embedding"), "hnsw");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Embedding"), new[] { "halfvec_cosine_ops" });
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "gin");
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_document_chunks_tenant_id");
@@ -282,6 +286,98 @@ namespace Querio.Infrastructure.Persistence.Migrations
                         .HasFilter("document_id IS NOT NULL");
 
                     b.ToTable("ingestion_jobs", (string)null);
+                });
+
+            modelBuilder.Entity("Querio.Domain.Questions.Question", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Answer")
+                        .IsUnicode(true)
+                        .HasColumnType("text")
+                        .HasColumnName("answer");
+
+                    b.Property<string>("AnswerModel")
+                        .HasMaxLength(128)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("answer_model");
+
+                    b.Property<Guid?>("AskedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asked_by_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer")
+                        .HasColumnName("outcome");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_questions");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .HasDatabaseName("ix_questions_tenant_id_created_at");
+
+                    b.HasIndex("TenantId", "AskedByUserId", "Id")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_questions_tenant_id_asked_by_user_id_id");
+
+                    b.ToTable("questions", (string)null);
+                });
+
+            modelBuilder.Entity("Querio.Domain.Questions.QuestionCitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ChunkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chunk_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_question_citations");
+
+                    b.HasIndex("ChunkId")
+                        .HasDatabaseName("ix_question_citations_chunk_id");
+
+                    b.HasIndex("QuestionId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_question_citations_question_id_number");
+
+                    b.ToTable("question_citations", (string)null);
                 });
 
             modelBuilder.Entity("Querio.Domain.Tenants.Invitation", b =>
@@ -525,6 +621,33 @@ namespace Querio.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_ingestion_jobs_documents_document_id");
                 });
 
+            modelBuilder.Entity("Querio.Domain.Questions.Question", b =>
+                {
+                    b.HasOne("Querio.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_questions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Querio.Domain.Questions.QuestionCitation", b =>
+                {
+                    b.HasOne("Querio.Domain.Documents.DocumentChunk", null)
+                        .WithMany()
+                        .HasForeignKey("ChunkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_question_citations_document_chunks_chunk_id");
+
+                    b.HasOne("Querio.Domain.Questions.Question", null)
+                        .WithMany("Citations")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_question_citations_questions_question_id");
+                });
+
             modelBuilder.Entity("Querio.Domain.Tenants.Invitation", b =>
                 {
                     b.HasOne("Querio.Domain.Tenants.Tenant", null)
@@ -560,6 +683,11 @@ namespace Querio.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tenants_users_created_by_user_id");
+                });
+
+            modelBuilder.Entity("Querio.Domain.Questions.Question", b =>
+                {
+                    b.Navigation("Citations");
                 });
 
             modelBuilder.Entity("Querio.Domain.Tenants.Tenant", b =>

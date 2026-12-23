@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Querio.Application.Common.Abstractions;
 using Querio.Domain.Common;
 using Querio.Domain.Documents;
+using Querio.Domain.Questions;
 using Querio.Domain.Tenants;
 using Querio.Domain.Users;
 
@@ -22,6 +23,10 @@ public sealed class QuerioDbContext(DbContextOptions<QuerioDbContext> options, I
     public DbSet<Document> Documents => Set<Document>();
 
     public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
+
+    public DbSet<Question> Questions => Set<Question>();
+
+    public DbSet<QuestionCitation> QuestionCitations => Set<QuestionCitation>();
 
     /// <summary>
     /// Not tenant-filtered, deliberately — see <see cref="IngestionJob"/>. The worker runs
@@ -72,6 +77,12 @@ public sealed class QuerioDbContext(DbContextOptions<QuerioDbContext> options, I
 
         modelBuilder.Entity<DocumentChunk>()
             .HasQueryFilter(chunk => CurrentTenantId != null && chunk.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<Question>()
+            .HasQueryFilter(question => CurrentTenantId != null && question.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<QuestionCitation>()
+            .HasQueryFilter(citation => CurrentTenantId != null && citation.TenantId == CurrentTenantId);
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

@@ -105,13 +105,19 @@ function OverviewFor({ active }: { active: Organization }) {
 
       <Card
         title="Ask a question"
-        description="Answers stream as they are written, with a citation on every claim."
+        description="In plain language. The answer shows the passage it came from."
+        actions={
+          <Link href={`/orgs/${active.id}/ask`} className={buttonClasses({ size: "sm" })}>
+            <MessageSquareQuote />
+            Ask
+          </Link>
+        }
       >
-        <EmptyState
-          icon={MessageSquareQuote}
-          title="Asking arrives next"
-          description="Documents are already being read and indexed. Answering questions from them is the next release."
-        />
+        <p className="text-muted-foreground text-sm">
+          {usage
+            ? `${usage.questionsToday} of ${usage.maxQuestionsPerDay} questions asked today across ${active.name}.`
+            : "—"}
+        </p>
       </Card>
     </Page>
   );

@@ -28,6 +28,8 @@ public sealed class QuerioApiFactory(
 
     public FakeEmbeddingService Embeddings { get; } = new();
 
+    public FakeAnswerGenerator Answers { get; } = new();
+
     protected override IHost CreateHost(IHostBuilder builder)
     {
         builder.UseEnvironment(Environments.Development);
@@ -43,7 +45,7 @@ public sealed class QuerioApiFactory(
 
                 // Placeholders. Storage settings are validated at start-up, but nothing in
                 // these tests resolves the client — the storage implementation is exercised
-                // directly against a real MinIO container in S3DocumentStorageTests.
+                // directly against a real S3 server in S3DocumentStorageTests.
                 ["ObjectStorage:ServiceUrl"] = "http://object-storage.invalid",
                 ["ObjectStorage:AccessKeyId"] = "test-access-key",
                 ["ObjectStorage:SecretAccessKey"] = "test-secret-key",
@@ -67,7 +69,7 @@ public sealed class QuerioApiFactory(
             // logging would emit rather than a parallel test-only pipeline.
             services.AddSingleton<Serilog.Core.ILogEventSink>(logSink);
 
-            // The real S3 implementation is covered against a live MinIO container in
+            // The real S3 implementation is covered against a live S3 server in
             // S3DocumentStorageTests. Endpoint tests are about status codes, isolation and
             // permissions, so they use a fake and stay hermetic.
             services.RemoveAll<IDocumentStorage>();
@@ -77,6 +79,9 @@ public sealed class QuerioApiFactory(
             // live ones against the provider when a key is configured.
             services.RemoveAll<IEmbeddingService>();
             services.AddSingleton<IEmbeddingService>(Embeddings);
+
+            services.RemoveAll<IAnswerGenerator>();
+            services.AddSingleton<IAnswerGenerator>(Answers);
 
             // Supply the signing key directly instead of letting the handler fetch Google's
             // JWKS over the network. Everything else about validation — issuer, audience,

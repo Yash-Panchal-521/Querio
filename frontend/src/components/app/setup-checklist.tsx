@@ -120,7 +120,7 @@ export function SetupChecklist({ organization }: { organization: Organization })
           </h2>
           <p className="text-muted-foreground text-xs">
             {allDone
-              ? "Nothing left to do here. Ask-a-question arrives with the next release."
+              ? "Nothing left to do here. Ask your documents something."
               : `${completed} of ${steps.length} done — a couple of minutes at most.`}
           </p>
         </div>

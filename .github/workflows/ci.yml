@@ -87,6 +87,9 @@ jobs:
       - name: Types
         run: pnpm typecheck
 
+      - name: Test
+        run: pnpm test
+
       - name: Build
         run: pnpm build
         env:

@@ -58,6 +58,8 @@ export interface TenantUsage {
   chunkCount: number;
   readyDocumentCount: number;
   failedDocumentCount: number;
+  questionsToday: number;
+  maxQuestionsPerDay: number;
 }
 
 /**

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Querio.Api.Tests.Api;
 using Querio.Domain.Common;
 using Querio.Domain.Documents;
+using Querio.Domain.Questions;
 using Querio.Domain.Tenants;
 using Querio.Infrastructure.Persistence;
 
@@ -47,6 +48,8 @@ public sealed class QueryFilterTests(QuerioApiFixture fixture)
         tenantOwned.ShouldContain(typeof(Invitation));
         tenantOwned.ShouldContain(typeof(Document));
         tenantOwned.ShouldContain(typeof(DocumentChunk));
+        tenantOwned.ShouldContain(typeof(Question));
+        tenantOwned.ShouldContain(typeof(QuestionCitation));
     }
 
     [Fact]

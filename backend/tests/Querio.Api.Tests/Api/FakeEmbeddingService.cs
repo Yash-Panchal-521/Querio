@@ -26,6 +26,12 @@ public sealed class FakeEmbeddingService : IEmbeddingService
 
     public int EmbedCallCount { get; private set; }
 
+    /// <summary>Set by a test to refuse every question until it is cleared.</summary>
+    public Exception? QueryFailure { get; set; }
+
+    /// <summary>Runs before a question is embedded, so a test can act while the search is under way.</summary>
+    public Func<CancellationToken, Task>? WhenAsked { get; set; }
+
     public int MaxBatchSize => 8;
 
     /// <summary>Named so a test can tell these vectors from any real provider's.</summary>
@@ -54,8 +60,15 @@ public sealed class FakeEmbeddingService : IEmbeddingService
         return Task.FromResult<IReadOnlyList<float[]>>([.. passages.Select(Vector)]);
     }
 
-    public Task<float[]> EmbedQueryAsync(string query, CancellationToken cancellationToken) =>
-        Task.FromResult(Vector(query));
+    public async Task<float[]> EmbedQueryAsync(string query, CancellationToken cancellationToken)
+    {
+        if (WhenAsked is not null)
+        {
+            await WhenAsked(cancellationToken);
+        }
+
+        return QueryFailure is { } failure ? throw failure : Vector(query);
+    }
 
     /// <summary>Unit length, like the real thing — the column and the index both assume it.</summary>
     private static float[] Vector(string text)

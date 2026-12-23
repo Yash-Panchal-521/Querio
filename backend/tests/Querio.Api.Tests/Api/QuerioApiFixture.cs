@@ -81,6 +81,9 @@ public sealed class QuerioApiFixture : IAsyncLifetime
         Factory.DocumentStorage.Clear();
         Factory.Embeddings.NextFailure = null;
         Factory.Embeddings.FailAfterCalls = 0;
+        Factory.Embeddings.QueryFailure = null;
+        Factory.Embeddings.WhenAsked = null;
+        Factory.Answers.Reset();
     }
 
     public async ValueTask DisposeAsync()
