@@ -1,16 +1,17 @@
 using System.Text;
 using Amazon.S3;
 using Amazon.S3.Model;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Microsoft.Extensions.Options;
 using Querio.Infrastructure.Storage;
-using Testcontainers.Minio;
 
 namespace Querio.Api.Tests.Storage;
 
 /// <summary>
 /// Runs the real storage implementation against a real S3 server.
 ///
-/// MinIO rather than a mock, and rather than Cloudflare: the code under test is the same
+/// A server rather than a mock, and rather than Cloudflare: the code under test is the same
 /// client and the same code path R2 gets, so this proves the storage logic instead of proving
 /// that a stub returns what it was told to. It also means continuous integration needs no
 /// Cloudflare credentials.
@@ -19,9 +20,23 @@ public sealed class S3DocumentStorageTests : IAsyncLifetime
 {
     private const string BucketName = "querio-documents";
 
-    /// <summary>Pinned, so a MinIO release cannot change what these tests run against.</summary>
-    private readonly MinioContainer container =
-        new MinioBuilder("minio/minio:RELEASE.2025-09-07T16-13-09Z").Build();
+    private const int Port = 9000;
+    private const string AccessKey = "querio-tests";
+    private const string SecretKey = "querio-tests-secret";
+
+    /// <summary>
+    /// The server docker-compose.yml runs. Pinned, so a release cannot change what these tests
+    /// run against.
+    /// </summary>
+    private readonly IContainer container = new ContainerBuilder("versity/versitygw:v1.12.0")
+        .WithEnvironment("ROOT_ACCESS_KEY", AccessKey)
+        .WithEnvironment("ROOT_SECRET_KEY", SecretKey)
+        .WithEnvironment("VGW_REGION", "auto")
+        .WithEntrypoint("/bin/sh", "-c")
+        .WithCommand($"mkdir -p /data/{BucketName} && exec versitygw --port :{Port} posix /data")
+        .WithPortBinding(Port, assignRandomHostPort: true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilExternalTcpPortIsAvailable(Port))
+        .Build();
 
     private S3DocumentStorage storage = null!;
     private IAmazonS3 client = null!;
@@ -32,22 +47,17 @@ public sealed class S3DocumentStorageTests : IAsyncLifetime
 
         var options = new ObjectStorageOptions
         {
-            // Built explicitly rather than from GetConnectionString(): the scheme decides
-            // whether presigned links come out as http or https, and a scheme-less value
-            // leaves the SDK to assume TLS the container is not serving.
-            ServiceUrl = $"http://{container.Hostname}:{container.GetMappedPublicPort(9000)}",
-            AccessKeyId = container.GetAccessKey(),
-            SecretAccessKey = container.GetSecretKey(),
+            // The scheme decides whether presigned links come out as http or https, and a
+            // scheme-less value leaves the SDK to assume TLS the container is not serving.
+            ServiceUrl = $"http://{container.Hostname}:{container.GetMappedPublicPort(Port)}",
+            AccessKeyId = AccessKey,
+            SecretAccessKey = SecretKey,
             BucketName = BucketName,
         };
 
         // The same factory production uses. Configuring a client here by hand is how the
         // presigned-link failure this test suite caught got in.
         client = ObjectStorageClientFactory.Create(options);
-
-        await client.PutBucketAsync(
-            new PutBucketRequest { BucketName = BucketName },
-            TestContext.Current.CancellationToken);
 
         storage = new S3DocumentStorage(client, Options.Create(options));
     }

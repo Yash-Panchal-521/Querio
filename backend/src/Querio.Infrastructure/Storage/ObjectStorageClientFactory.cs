@@ -22,7 +22,7 @@ public static class ObjectStorageClientFactory
         {
             ServiceURL = options.ServiceUrl,
 
-            // R2 and MinIO both address buckets by path. Virtual-host style would put the
+            // R2 and versitygw both address buckets by path. Virtual-host style would put the
             // bucket name in the hostname, which neither serves.
             ForcePathStyle = true,
 

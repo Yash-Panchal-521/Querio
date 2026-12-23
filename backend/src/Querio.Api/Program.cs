@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using Querio.Api.Common.Endpoints;
+using Querio.Api.Endpoints;
 using Querio.Api.Extensions;
 using Querio.Application;
 using Querio.Infrastructure;
@@ -35,6 +36,7 @@ try
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
 
+    builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
     builder.Services.AddEndpoints(Assembly.GetExecutingAssembly());
     builder.Services.AddHealthChecks();
 

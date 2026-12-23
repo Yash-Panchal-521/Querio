@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Querio.Domain.Documents;
+using Querio.Domain.Questions;
 using Querio.Domain.Tenants;
 using Querio.Domain.Users;
 
@@ -40,6 +41,12 @@ public interface IQuerioDbContext
     /// Tenant-filtered. Passages of a document, with the vector that makes them findable.
     /// </summary>
     DbSet<DocumentChunk> DocumentChunks { get; }
+
+    /// <summary>Tenant-filtered. Everything asked, and what came back.</summary>
+    DbSet<Question> Questions { get; }
+
+    /// <summary>Tenant-filtered. Which passages each answer pointed at.</summary>
+    DbSet<QuestionCitation> QuestionCitations { get; }
 
     /// <summary>
     /// Not tenant-filtered, and must not be: the ingestion worker runs without a request and

@@ -37,7 +37,6 @@ export function UserMenu() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Account menu"
           className="focus-visible:ring-ring hover:bg-accent flex items-center gap-2 rounded-md p-1 focus-visible:ring-2 focus-visible:outline-none"
         >
           <Avatar className="size-7">
@@ -45,6 +44,8 @@ export function UserMenu() {
               {initials(name)}
             </AvatarFallback>
           </Avatar>
+          {/* The initials stay in the name, so saying what is on screen reaches this button. */}
+          <span className="sr-only">account menu</span>
         </button>
       </DropdownMenuTrigger>
 

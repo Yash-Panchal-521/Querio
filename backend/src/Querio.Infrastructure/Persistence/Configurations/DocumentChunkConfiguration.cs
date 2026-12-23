@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using NpgsqlTypes;
 using Querio.Domain.Documents;
 using Querio.Infrastructure.Persistence.Converters;
 
@@ -8,17 +9,9 @@ namespace Querio.Infrastructure.Persistence.Configurations;
 internal sealed class DocumentChunkConfiguration : IEntityTypeConfiguration<DocumentChunk>
 {
     /// <summary>
-    /// Graph degree. 16 is pgvector's default and the usual recommendation: higher improves
-    /// recall and costs both build time and index size, and index size is the constraint that
-    /// binds here.
+    /// A shadow property: the words are Postgres's business, and nothing in the model reads them.
     /// </summary>
-    private const int HnswConnections = 16;
-
-    /// <summary>
-    /// Candidate list size while building. 64 is the default; raising it buys recall at the
-    /// cost of a slower build, which on a database with 0.25 vCPU is not free.
-    /// </summary>
-    private const int HnswBuildCandidates = 64;
+    public const string SearchVector = "SearchVector";
 
     public void Configure(EntityTypeBuilder<DocumentChunk> builder)
     {
@@ -51,12 +44,21 @@ internal sealed class DocumentChunkConfiguration : IEntityTypeConfiguration<Docu
 
         builder.HasIndex(chunk => chunk.TenantId);
 
-        // Cosine, because the embeddings are L2-normalised — gemini-embedding-001 requires
-        // manual normalisation below its native 3072 dimensions, so we do it before storing.
-        builder.HasIndex(chunk => chunk.Embedding)
-            .HasMethod("hnsw")
-            .HasOperators("halfvec_cosine_ops")
-            .HasStorageParameter("m", HnswConnections)
-            .HasStorageParameter("ef_construction", HnswBuildCandidates);
+        // No vector index, on purpose. Search measures every passage an organization has, which is
+        // exact and takes milliseconds at this size; ADR 0008 has the numbers and says when that
+        // stops being true.
+
+        // Kept up to date by the database rather than by us, so a passage can never be stored
+        // without being findable by its words. Headings weigh more than body text: a passage
+        // under "Parental leave" is about parental leave even where it never repeats the phrase.
+        builder.Property<NpgsqlTsVector>(SearchVector)
+            .HasColumnType("tsvector")
+            .HasComputedColumnSql(
+                "setweight(to_tsvector('english'::regconfig, coalesce(breadcrumb, '')), 'A') || "
+                + "setweight(to_tsvector('english'::regconfig, text), 'B')",
+                stored: true);
+
+        builder.HasIndex(SearchVector)
+            .HasMethod("gin");
     }
 }

@@ -6,6 +6,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { QuerioMark } from "@/components/brand/querio-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "@/lib/auth/session-context";
+import { isDemoEnabled } from "@/lib/env";
 
 export function LandingHero() {
   const { session } = useSession();
@@ -64,6 +65,11 @@ export function LandingHero() {
                 Get started
                 <ArrowRight />
               </Link>
+              {isDemoEnabled() ? (
+                <Link href="/demo" className={buttonClasses({ variant: "secondary", size: "lg" })}>
+                  Try it without an account
+                </Link>
+              ) : null}
               <Link href="/sign-in" className={buttonClasses({ variant: "secondary", size: "lg" })}>
                 Sign in
               </Link>

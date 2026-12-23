@@ -7,7 +7,7 @@ namespace Querio.Api.Tests.Api;
 /// Stands in for object storage in the endpoint tests.
 ///
 /// A fake here rather than a container is deliberate, and only defensible because the real
-/// implementation is covered against a live MinIO in <c>S3DocumentStorageTests</c>. These
+/// implementation is covered against a live S3 server in <c>S3DocumentStorageTests</c>. These
 /// tests are about what the endpoints do — status codes, isolation, permissions — and starting
 /// a second container for each of them would buy nothing those tests do not already prove.
 ///

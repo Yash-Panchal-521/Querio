@@ -51,6 +51,9 @@ paths and the layout can change without touching a use case.
 
 ## Tests run against MinIO, not a mock
 
+_Since 2026-12-23 this is [versitygw](https://github.com/versity/versitygw): MinIO withdrew its images.
+The reasoning is unchanged._
+
 MinIO speaks the same API, so `Testcontainers.Minio` exercises the real client and the real
 code path. Continuous integration therefore proves the storage logic without needing a hosted
 credentials, and local development gets working uploads from `docker compose up -d` with no

@@ -1,6 +1,7 @@
 # 1. Store embeddings as `halfvec(768)`
 
-**Status:** Accepted, 2026-08-19
+**Status:** Accepted, 2026-08-19. The HNSW index was replaced by exact search in
+[ADR 0008](0008-search-by-meaning-and-words-exactly.md).
 
 ## Context
 

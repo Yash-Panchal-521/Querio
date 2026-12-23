@@ -8,8 +8,8 @@ inline citations back to the source chunks and token-by-token streaming.
 
 ## Status
 
-Authentication, multi-tenant access and document ingestion are complete end to end. Retrieval
-and answers are next.
+It works end to end: sign up, upload documents, ask, and check the answer against the passage it
+came from.
 
 | Area                                                         | State       |
 | ------------------------------------------------------------ | ----------- |
@@ -20,7 +20,10 @@ and answers are next.
 | Tenant isolation, enforced at the data layer                 | Done        |
 | Web app: auth, organizations, members, design system         | Done        |
 | Documents: upload, storage, extraction, chunking, embeddings | Done        |
-| Retrieval, answers, citations                                | Not started |
+| Retrieval, streamed answers, checked citations               | Done        |
+| Public demo without an account                               | Done        |
+| Daily question limit per organization                        | Done        |
+| Admin dashboard                                              | Not started |
 
 ## Architecture
 
@@ -54,16 +57,18 @@ Some deliberate choices, and why:
 
 Decisions with real trade-offs are recorded as ADRs in [`docs/adr/`](docs/adr) — half-precision
 vectors, object storage, chunking, the embedding provider, the ingestion queue, how embedding is
-paced and resumed, and why development and production embed with different models.
+paced and resumed, why development and production embed with different models, how passages are
+found, and how citations are checked.
 
 ## Tech stack
 
 - **Frontend** — Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind v4.
 - **Backend** — ASP.NET Core on .NET 10, minimal APIs, `Mediator`, FluentValidation, Serilog.
-- **Data** — PostgreSQL + `pgvector`, HNSW index. Hybrid retrieval: vector search fused with
-  Postgres full-text search via Reciprocal Rank Fusion.
-- **AI** — `gemini-embedding-001` at **768 dimensions** for ingestion, Gemini Flash for
-  answers. Reached over Gemini's **native** API rather than its OpenAI-compatible endpoint:
+- **Data** — PostgreSQL + `pgvector`. Hybrid retrieval: exact vector search fused with Postgres
+  full-text search via Reciprocal Rank Fusion. See
+  [ADR 0008](docs/adr/0008-search-by-meaning-and-words-exactly.md) for why there is no vector index.
+- **AI** — `gemini-embedding-001` at **768 dimensions** for ingestion, Gemini Flash-Lite
+  for answers. Reached over Gemini's **native** API rather than its OpenAI-compatible endpoint:
   that layer silently ignores parameters it does not support, and both batching and output
   dimensionality matter here. See [ADR 0004](docs/adr/0004-embed-through-geminis-native-api.md).
 - **Async** — `BackgroundService` ingestion worker over a Postgres job table.
@@ -82,6 +87,8 @@ paced and resumed, and why development and production embed with different model
 - The `pgvector` column dimension is fixed at DDL. 768 is chosen partly because it matches
   `bge-base` and `nomic-embed-text`, so moving to a local model later is a re-embed rather
   than a migration.
+- **Not for confidential documents on the free tier.** Google may use what is sent to Gemini's
+  free tier to improve its products, and that includes questions and the passages found for them.
 - EF global query filters are bypassed by raw SQL and `IgnoreQueryFilters`. Postgres RLS is
   deferred, not rejected.
 
@@ -100,13 +107,16 @@ cp .env.example .env
 cp backend/src/Querio.Api/appsettings.local.example.json backend/src/Querio.Api/appsettings.local.json
 ```
 
-Fill in `.env` first — a password for Postgres and a user and password for MinIO. They guard
+Fill in `.env` first — a password for Postgres and an access key and secret for file
+storage. They guard
 containers bound to localhost, so choose anything. Then copy those same values into
 `appsettings.local.json`.
 
 **No API key is needed for local development.** Embeddings come from a locally-run
-`nomic-embed-text` through Ollama, which `docker compose` starts and pulls for you, so ingestion
-is not metered and a document can be re-ingested as often as a test needs. Production embeds
+`nomic-embed-text` and answers from `qwen3:4b-instruct`, both through Ollama, which `docker compose`
+starts and pulls for you (about 2.8 GB the first time). Answers take from several seconds to a minute
+without a graphics card. Set `Answers:Provider` to `Gemini` for a hosted model instead. Nothing
+is metered, so a document can be re-ingested as often as a test needs. Production embeds
 through a hosted provider instead; the two produce vectors that are _not_ comparable even at
 matching dimensionality, which is why every chunk records the model that made it. See
 [ADR 0007](docs/adr/0007-run-different-embedding-providers-in-development-and-production.md).
@@ -119,10 +129,10 @@ user secrets, which are the conventional choice and work on most machines but fa
 on one of ours — a write reported success without landing, and a value read back empty. A file
 an editor writes has no shell quoting to mangle it and leaves nothing in shell history.
 
-Start the dependencies — Postgres on 5434 to avoid colliding with other local databases, MinIO
-on 9000 with its console on 9001, and Ollama on 11434. MinIO is S3-compatible, which is what production uses
-through Backblaze B2, so local development runs the same client and the same code path rather
-than a stand-in. The bucket is created for you:
+Start the dependencies — Postgres on 5434 to avoid colliding with other local databases,
+[versitygw](https://github.com/versity/versitygw) on 9000 for files, and Ollama on 11434. versitygw
+speaks S3, which is what production uses through Backblaze B2, so local development runs the same
+client and the same code path rather than a stand-in. The bucket is created for you:
 
 ```bash
 docker compose up -d
@@ -175,7 +185,7 @@ suite is independent of local state.
 Frontend checks:
 
 ```bash
-pnpm --dir frontend typecheck && pnpm --dir frontend lint && pnpm --dir frontend build
+pnpm --dir frontend typecheck && pnpm --dir frontend lint && pnpm --dir frontend test && pnpm --dir frontend build
 ```
 
 ## Deployment
@@ -224,11 +234,14 @@ schema is behind is still refused traffic.
 | `Cors__AllowedOrigins__0`             | The Vercel origin, no trailing slash. `Cors:AllowedOrigins` is an array, hence the index |
 | `OpenApi__ExposePublicly`             | `true` publishes Scalar and Swagger on the public URL                                    |
 | `ObjectStorage__ServiceUrl`           | The S3 endpoint — for B2, `https://s3.<region>.backblazeb2.com`                          |
-| `ObjectStorage__Region`               | The region the request is signed for — `us-west-004` for B2, `auto` for R2 or MinIO      |
+| `ObjectStorage__Region`               | The region the request is signed for — `us-west-004` for B2, `auto` for R2 or versitygw  |
 | `ObjectStorage__AccessKeyId`          | B2 **keyID**, from an application key scoped to the one bucket                           |
 | `ObjectStorage__SecretAccessKey`      | B2 **applicationKey**                                                                    |
 | `ObjectStorage__BucketName`           | `querio-documents`                                                                       |
-| `Embeddings__Gemini__ApiKey`          | A free key from AI Studio                                                                |
+| `Embeddings__Gemini__ApiKey`          | A free key from AI Studio. Answers use it too unless `Answers__Gemini__ApiKey` is set    |
+| `Answers__Gemini__Model`              | Optional. Defaults to `gemini-3.5-flash-lite`                                            |
+| `Demo__TenantId`                      | Optional. The organization anyone may question at `/demo`. Unset, there is no demo       |
+| `Demo__SuggestedQuestions__0`         | Optional, and `__1`, `__2`… Questions offered on the demo page                           |
 
 The object storage settings and the embedding key are **required, and checked while the host is still being built** — an instance
 missing any of them exits at start-up rather than accepting an upload and losing it. That is
@@ -242,6 +255,14 @@ old instance still serving.
 
 `ASPNETCORE_URLS` is baked into the image at port 10000 to match the `PORT` Render injects,
 so it only needs setting if that ever differs.
+
+### Public demo
+
+`/demo` lets anyone question one organization without an account. To switch it on: sign up, create an
+organization for it, upload the files in [`docs/demo/`](docs/demo), and set `Demo__TenantId` on Render
+to the id in that organization's address. Then set `NEXT_PUBLIC_DEMO=true` on Vercel, which adds the link
+to the landing page. Visitors can ask and can see document names and quoted passages, so put nothing in
+it that is not public. They share that organization's fifty questions a day.
 
 ### Secrets
 
@@ -278,7 +299,8 @@ request to `main` is opened only once a feature is complete.
 - [x] Firebase authentication, organizations, members and invitations
 - [x] `pgvector` column and document/chunk schema
 - [x] Upload to object storage with async ingestion (chunk → embed → store)
-- [ ] Hybrid retrieval with Reciprocal Rank Fusion
-- [ ] Streaming answers with inline citations
-- [ ] Per-tenant usage limits and admin dashboard
-- [ ] CI/CD, seeded demo tenant
+- [x] Hybrid retrieval with Reciprocal Rank Fusion
+- [x] Streaming answers with inline citations
+- [x] Per-tenant usage limits
+- [x] CI/CD, public demo
+- [ ] Admin dashboard

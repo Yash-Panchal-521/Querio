@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Home, Menu, Settings, Users } from "lucide-react";
+import { FileText, Home, Menu, MessageSquareQuote, Settings, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OrganizationSwitcher } from "@/components/app/organization-switcher";
 import { QuerioMark } from "@/components/brand/querio-mark";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
  * Sidebar for navigation, top bar for what is true everywhere.
  *
  * Vertical navigation scales as the product grows in a way a row of top-level tabs does not
- * — documents, conversations and usage are all still to come. The top bar is reserved for
+ * and more of it is still to come. The top bar is reserved for
  * the organization switcher and the account menu, which belong to no single page.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -95,6 +95,14 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
           icon={Home}
           label="Overview"
           active={pathname === base}
+          onNavigate={onNavigate}
+        />
+        <NavItem
+          href={base ? `${base}/ask` : "/orgs"}
+          icon={MessageSquareQuote}
+          label="Ask"
+          active={pathname === `${base}/ask`}
+          disabled={!base}
           onNavigate={onNavigate}
         />
         <NavItem

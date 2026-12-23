@@ -5,11 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Querio.Application.Common.Abstractions;
+using Querio.Infrastructure.Answers;
 using Querio.Infrastructure.Persistence;
 using Querio.Infrastructure.Embeddings;
 using Querio.Infrastructure.Extraction;
 using Querio.Infrastructure.Ingestion;
 using Querio.Infrastructure.Persistence.Interceptors;
+using Querio.Infrastructure.Retrieval;
 using Querio.Infrastructure.Storage;
 
 namespace Querio.Infrastructure;
@@ -71,6 +73,10 @@ public static class DependencyInjection
         services.AddObjectStorage(configuration);
 
         services.AddEmbeddings(configuration);
+
+        services.AddAnswers(configuration);
+
+        services.AddScoped<IPassageSearch, HybridPassageSearch>();
 
         services.AddIngestion(configuration);
 
@@ -338,6 +344,81 @@ public static class DependencyInjection
         services.AddHttpClient<IEmbeddingService, GeminiEmbeddingService>(
             client => GeminiEmbeddingClientFactory.Configure(client, options));
     }
+
+    private static void AddAnswers(this IServiceCollection services, IConfiguration configuration)
+    {
+        var provider = Enum.TryParse<AnswerProvider>(configuration["Answers:Provider"], ignoreCase: true, out var parsed)
+            ? parsed
+            : AnswerProvider.Gemini;
+
+        if (provider == AnswerProvider.Ollama)
+        {
+            services.AddOllamaAnswers(configuration);
+        }
+        else
+        {
+            services.AddGeminiAnswers(configuration);
+        }
+    }
+
+    private static void AddOllamaAnswers(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(OllamaAnswerOptions.SectionName);
+        var defaults = new OllamaAnswerOptions();
+
+        var options = new OllamaAnswerOptions
+        {
+            BaseAddress = ReadText(section, nameof(OllamaAnswerOptions.BaseAddress), defaults.BaseAddress),
+            Model = ReadText(section, nameof(OllamaAnswerOptions.Model), defaults.Model),
+            MaxOutputTokens = ReadInt(section, nameof(OllamaAnswerOptions.MaxOutputTokens), defaults.MaxOutputTokens),
+            ContextTokens = ReadInt(section, nameof(OllamaAnswerOptions.ContextTokens), defaults.ContextTokens),
+        };
+
+        services.AddSingleton(Options.Create(options));
+
+        services.AddHttpClient<IAnswerGenerator, OllamaAnswerGenerator>(client =>
+        {
+            client.BaseAddress = new Uri(options.BaseAddress);
+
+            // Covers only the wait for the first byte, which on a cold model includes loading it.
+            client.Timeout = TimeSpan.FromMinutes(2);
+        });
+    }
+
+    private static void AddGeminiAnswers(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(GeminiAnswerOptions.SectionName);
+        var defaults = new GeminiAnswerOptions();
+        var embeddingKey = configuration[$"{GeminiEmbeddingOptions.SectionName}:{nameof(GeminiEmbeddingOptions.ApiKey)}"];
+
+        var options = new GeminiAnswerOptions
+        {
+            ApiKey = ReadText(section, nameof(GeminiAnswerOptions.ApiKey), embeddingKey ?? string.Empty),
+            BaseAddress = ReadText(section, nameof(GeminiAnswerOptions.BaseAddress), defaults.BaseAddress),
+            Model = ReadText(section, nameof(GeminiAnswerOptions.Model), defaults.Model),
+            MaxOutputTokens = ReadInt(section, nameof(GeminiAnswerOptions.MaxOutputTokens), defaults.MaxOutputTokens),
+        };
+
+        if (string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            throw new InvalidOperationException(
+                $"Answer provider is not configured. Set {GeminiAnswerOptions.SectionName}:{nameof(GeminiAnswerOptions.ApiKey)} "
+                + $"or {GeminiEmbeddingOptions.SectionName}:{nameof(GeminiEmbeddingOptions.ApiKey)}; one key serves both. "
+                + "For local work without an allowance, set Answers:Provider to Ollama instead.");
+        }
+
+        services.AddSingleton(Options.Create(options));
+
+        services.AddHttpClient<IAnswerGenerator, GeminiAnswerGenerator>(client =>
+        {
+            client.BaseAddress = new Uri(options.BaseAddress);
+            client.DefaultRequestHeaders.Add("x-goog-api-key", options.ApiKey);
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+    }
+
+    private static string ReadText(IConfiguration section, string key, string fallback) =>
+        section[key] is { Length: > 0 } value ? value : fallback;
 
     private static int ReadInt(IConfiguration section, string key, int fallback) =>
         int.TryParse(section[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)

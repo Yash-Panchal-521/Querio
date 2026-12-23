@@ -26,3 +26,11 @@ export function getApiBaseUrl(): string {
 
   return DEV_API_BASE_URL;
 }
+
+/**
+ * Whether to offer the demo on the landing page. Off by default, because the API decides whether
+ * there is one, and a link to a demo that is not there is worse than no link.
+ */
+export function isDemoEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_DEMO === "true";
+}

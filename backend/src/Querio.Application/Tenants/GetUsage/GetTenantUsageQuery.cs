@@ -17,4 +17,6 @@ public sealed record TenantUsage(
     long MaxStoredBytes,
     int ChunkCount,
     int ReadyDocumentCount,
-    int FailedDocumentCount);
+    int FailedDocumentCount,
+    int QuestionsToday,
+    int MaxQuestionsPerDay);
