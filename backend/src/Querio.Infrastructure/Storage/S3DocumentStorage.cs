@@ -11,8 +11,8 @@ namespace Querio.Infrastructure.Storage;
 /// Object storage over the S3 API.
 ///
 /// Named for the protocol rather than for Cloudflare, because that is what it actually depends
-/// on: R2 in production and MinIO in tests are the same client and the same code path. Testing
-/// against a real MinIO container therefore proves the storage logic rather than a mock of it.
+/// on: R2 in production and versitygw in tests are the same client and the same code path. Testing
+/// against a real S3 server therefore proves the storage logic rather than a mock of it.
 /// </summary>
 internal sealed class S3DocumentStorage : IDocumentStorage
 {

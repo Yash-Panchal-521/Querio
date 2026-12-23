@@ -9,12 +9,12 @@ by number; fixes are batched after a complete pass rather than one at a time.
 
 ## 0. Setup
 
-- [ ] **0.1** `docker compose up -d` starts Postgres, MinIO **and** Ollama, and the bucket is
+- [ ] **0.1** `docker compose up -d` starts Postgres, file storage **and** Ollama, and the bucket is
       created.
-- [ ] **0.2** `docker compose ps` shows `querio-minio-bucket` **and** `querio-ollama-model`
-      exited 0 (both run once and stop).
-- [ ] **0.2a** `curl http://localhost:11434/api/tags` lists `nomic-embed-text`. The first
-      `docker compose up` pulls ~274 MB, so give it a minute before assuming it has failed.
+- [ ] **0.2** `docker compose ps` shows `querio-ollama-model`
+      exited 0 (it runs once and stops).
+- [ ] **0.2a** `curl http://localhost:11434/api/tags` lists `nomic-embed-text` and `qwen3:4b-instruct`. The first
+      `docker compose up` pulls about 2.8 GB, so give it time before assuming it has failed.
 - [x] **0.3** Migrations applied — `QUERIO_CONNECTION_STRING=… dotnet ef database update …`.
 - [ ] **0.4** `appsettings.local.json` filled in: connection string and all four
       `ObjectStorage:*`. **No API key is needed** — `Embeddings:Provider` is `Ollama`, which
@@ -168,8 +168,8 @@ Each must give a readable sentence — never a status code, never a stack trace.
 - [ ] **10.1** **Delete** removes the document from the list.
 - [ ] **10.2** A toast confirms it.
 - [ ] **10.3** The usage strip drops accordingly.
-- [ ] **10.4** The object is gone from storage — check the MinIO console at
-      `http://localhost:9001` under `querio-documents`.
+- [ ] **10.4** The object is gone from storage — check with
+      `docker exec querio-storage ls -R /data/querio-documents`.
 - [ ] **10.5** Its passages are gone: reopening the old URL gives a not-found rather than an
       empty inspector.
 - [ ] **10.6** 🧪 Delete a document **while it is still embedding**. Nothing crashes; the worker
@@ -210,8 +210,8 @@ Each must give a readable sentence — never a status code, never a stack trace.
       document.
 - [ ] **14.3** The finished document has the **right number of passages** — the restart must not
       have duplicated any.
-- [ ] **14.4** Stop MinIO, then upload. The failure is reported clearly rather than hanging.
-- [ ] **14.5** Restart MinIO; uploading works again without restarting the API.
+- [ ] **14.4** Stop the `storage` container, then upload. The failure is reported clearly rather than hanging.
+- [ ] **14.5** Restart it; uploading works again without restarting the API.
 - [ ] **14.6** ⚠️ Set an invalid `Embeddings:Gemini:ApiKey`, restart, upload. The document ends up
       Failed rather than retrying forever, and the log says what happened.
 
@@ -256,7 +256,7 @@ Repeat against production once merged:
 - [ ] **16.1** Upload each format.
 - [ ] **16.2** Ingestion completes — this is the **first real use of the Gemini key**.
 - [ ] **16.3** Breadcrumbs and page numbers are correct.
-- [ ] **16.4** Download works against Cloudflare R2, not just MinIO.
+- [ ] **16.4** Download works against Cloudflare R2, not just the local server.
 - [ ] **16.5** Delete removes the object from the R2 bucket.
 - [ ] **16.6** 🧪 Leave it idle for 20 minutes, then load the page. The first request is slow —
       Render and Neon both wake — but it works. Confirm nothing times out.
