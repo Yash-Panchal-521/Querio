@@ -18,11 +18,14 @@ const RUNNING_LOW = 10;
 export function AskPanel({
   ask,
   suggestions = [],
+  note,
   documentHref,
   onSettled,
 }: {
   ask: Ask;
   suggestions?: string[];
+  /** Something to know before typing, kept under the box the whole time. */
+  note?: string;
   documentHref?: (documentId: string) => string;
   onSettled?: () => void;
 }) {
@@ -57,6 +60,7 @@ export function AskPanel({
         <div className="border-input bg-background focus-within:border-ring focus-within:ring-ring/25 flex items-end gap-2 rounded-xl border p-2 shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:ring-[3px]">
           <textarea
             id={id}
+            aria-describedby={note ? `${id}-note` : undefined}
             ref={input}
             value={text}
             rows={2}
@@ -85,6 +89,11 @@ export function AskPanel({
             </Button>
           )}
         </div>
+        {note ? (
+          <p id={`${id}-note`} className="text-muted-foreground text-xs text-pretty">
+            {note}
+          </p>
+        ) : null}
         {left !== null && left <= RUNNING_LOW ? (
           <p className="text-muted-foreground text-xs">
             {left === 0

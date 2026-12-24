@@ -73,7 +73,11 @@ export function DemoScreen() {
               ))}
             </ul>
 
-            <AskPanel ask={askDemoQuestion} suggestions={demo.suggestedQuestions} />
+            <AskPanel
+              ask={askDemoQuestion}
+              suggestions={demo.suggestedQuestions}
+              note="Please don't type anything private. Questions go to Google's free AI service, and Google may use them to improve its products."
+            />
           </>
         ) : null}
       </Page>
